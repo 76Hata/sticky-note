@@ -1,0 +1,48 @@
+appId: com.76hata.stickynote
+productName: StickyNote
+copyright: Copyright © 2026 76Hata
+asar: true
+directories:
+  output: release
+  buildResources: resources
+files:
+  - out/**/*
+  - resources/icon.png
+extraResources:
+  - from: resources/icon.png
+    to: icon.png
+extraMetadata:
+  main: out/main/index.js
+win:
+  icon: resources/icon.png
+  executableName: StickyNote
+  signAndEditExecutable: true
+  target:
+    - target: portable
+      arch:
+        - x64
+    - target: nsis
+      arch:
+        - x64
+nsis:
+  oneClick: true
+  perMachine: false
+  shortcutName: 付箋
+  uninstallDisplayName: StickyNote
+  artifactName: StickyNote-Setup-${version}.exe
+portable:
+  artifactName: StickyNote-Portable-${version}.exe
+mac:
+  icon: resources/icon.png
+  category: public.app-category.productivity
+  target:
+    - target: dmg
+      arch:
+        - universal
+  identity: null
+  artifactName: StickyNote-${version}-mac.${ext}
+linux:
+  icon: resources/icon.png
+  target:
+    - AppImage
+  artifactName: StickyNote-${version}.${ext}
