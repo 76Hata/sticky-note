@@ -16,12 +16,27 @@ const components: Components = {
       return <MermaidBlock chart={text} />
     }
     return <code className={className}>{text}</code>
+  },
+  a({ href, children }) {
+    return (
+      <a
+        href={href}
+        onClick={(event) => {
+          event.preventDefault()
+          if (href) {
+            void window.sticky.openHttp(href)
+          }
+        }}
+      >
+        {children}
+      </a>
+    )
   }
 }
 
 export function MarkdownPreview({ content }: MarkdownPreviewProps) {
   if (content.trim().length === 0) {
-    return <p className="text-sm text-black/40">本文はまだありません。編集に切り替えて書き始めてください。</p>
+    return <p className="text-sm text-black/40">クリックして書き始める。ドラッグで移動できます。</p>
   }
 
   return (

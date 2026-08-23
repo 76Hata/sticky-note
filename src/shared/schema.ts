@@ -39,6 +39,7 @@ export const appStateSchema = z.object({
 export function parseAppState(value: unknown): AppState {
   const parsed = appStateSchema.safeParse(value)
   if (!parsed.success) {
+    console.error('sticky-state.json の形式が不正なため読み込みをスキップします', parsed.error.issues)
     return createEmptyState()
   }
   return parsed.data

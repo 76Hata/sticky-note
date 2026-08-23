@@ -1,24 +1,25 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { app } from 'electron'
 import { parseAppState } from '../shared/schema'
 import { createEmptyState, type AppState } from '../shared/types'
 
-function statePath(): string {
+export function statePath(): string {
   return join(app.getPath('userData'), 'sticky-state.json')
 }
 
-export async function loadState(): Promise<AppState> {
+export function loadState(): AppState {
   try {
-    const raw = await readFile(statePath(), 'utf8')
-    return parseAppState(JSON.parse(raw) as unknown)
+    const raw = readFileSync(statePath(), 'utf8')
+    const parsed = parseAppState(JSON.parse(raw) as unknown)
+    return parsed
   } catch {
     return createEmptyState()
   }
 }
 
-export async function saveState(state: AppState): Promise<void> {
+export function saveState(state: AppState): void {
   const filePath = statePath()
-  await mkdir(dirname(filePath), { recursive: true })
-  await writeFile(filePath, `${JSON.stringify(state, null, 2)}\n`, 'utf8')
+  mkdirSync(dirname(filePath), { recursive: true })
+  writeFileSync(filePath, `${JSON.stringify(state, null, 2)}\n`, 'utf8')
 }

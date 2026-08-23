@@ -14,23 +14,30 @@ export interface WindowSummary {
   noteCount: number
 }
 
-export interface CreateNoteDialogRequest {
-  sourceWindowId: string
-}
-
 export interface StickyApi {
   getState: () => Promise<AppState>
   createNote: (input: CreateNoteInput) => Promise<AppState>
   updateNote: (noteId: string, patch: UpdateNotePatch) => Promise<AppState>
+  updateNoteNow: (noteId: string, patch: UpdateNotePatch) => AppState
   deleteNote: (noteId: string) => Promise<AppState>
   changePlacement: (input: ChangePlacementInput) => Promise<AppState>
   setActiveNote: (windowId: string, noteId: string) => Promise<AppState>
   setAlwaysOnTop: (windowId: string, value: boolean) => Promise<AppState>
   hideWindow: (windowId: string) => Promise<void>
   minimizeWindow: (windowId: string) => Promise<void>
+  minimizeSelf: () => Promise<void>
+  openAbout: () => Promise<void>
+  closeAbout: () => Promise<void>
+  openExternal: (url: string) => Promise<void>
+  openHttp: (url: string) => Promise<void>
+  getAppInfo: () => Promise<{ name: string; version: string }>
+  dragStart: () => void
+  dragMove: () => void
+  dragEnd: () => void
+  showContextMenu: () => void
   updateSettings: (defaultPlacement: PlacementMode) => Promise<AppState>
   onStateChanged: (listener: (state: AppState) => void) => () => void
-  onOpenCreateDialog: (listener: (request: CreateNoteDialogRequest) => void) => () => void
+  onFlushRequest: (listener: () => void) => () => void
 }
 
 export type { AppState, ChangePlacementInput, CreateNoteInput, NoteColor, PlacementMode, UpdateNotePatch, WindowBounds }

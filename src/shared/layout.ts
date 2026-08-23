@@ -305,6 +305,33 @@ export function reopenOrphanNote(
   }
 }
 
+export function revealWindows(state: AppState): AppState {
+  if (state.windows.length === 0 || state.windows.every((window) => window.visible)) {
+    return state
+  }
+  return {
+    ...state,
+    windows: state.windows.map((window) => ({ ...window, visible: true }))
+  }
+}
+
+export function overlayNotePatch(state: AppState, noteId: string, patch: UpdateNotePatch): AppState {
+  return {
+    ...state,
+    notes: state.notes.map((note) => {
+      if (note.id !== noteId) {
+        return note
+      }
+      return {
+        ...note,
+        ...(patch.title !== undefined ? { title: patch.title } : {}),
+        ...(patch.content !== undefined ? { content: patch.content } : {}),
+        ...(patch.color !== undefined ? { color: patch.color } : {})
+      }
+    })
+  }
+}
+
 export function createWelcomeContent(): string {
   return [
     '# ようこそ',

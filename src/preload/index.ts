@@ -2,7 +2,6 @@ import { contextBridge, ipcRenderer } from 'electron'
 import type {
   AppState,
   ChangePlacementInput,
-  CreateNoteDialogRequest,
   CreateNoteInput,
   PlacementMode,
   StickyApi,
@@ -14,6 +13,8 @@ const api: StickyApi = {
   createNote: (input: CreateNoteInput) => ipcRenderer.invoke('notes:create', input),
   updateNote: (noteId: string, patch: UpdateNotePatch) =>
     ipcRenderer.invoke('notes:update', noteId, patch),
+  updateNoteNow: (noteId: string, patch: UpdateNotePatch) =>
+    ipcRenderer.sendSync('notes:update-sync', noteId, patch) as AppState,
   deleteNote: (noteId: string) => ipcRenderer.invoke('notes:delete', noteId),
   changePlacement: (input: ChangePlacementInput) =>
     ipcRenderer.invoke('notes:change-placement', input),
@@ -23,6 +24,24 @@ const api: StickyApi = {
     ipcRenderer.invoke('windows:set-always-on-top', windowId, value),
   hideWindow: (windowId: string) => ipcRenderer.invoke('windows:hide', windowId),
   minimizeWindow: (windowId: string) => ipcRenderer.invoke('windows:minimize', windowId),
+  minimizeSelf: () => ipcRenderer.invoke('windows:minimize-self'),
+  openAbout: () => ipcRenderer.invoke('about:open'),
+  closeAbout: () => ipcRenderer.invoke('about:close'),
+  openExternal: (url: string) => ipcRenderer.invoke('shell:open-external', url),
+  openHttp: (url: string) => ipcRenderer.invoke('shell:open-http', url),
+  getAppInfo: () => ipcRenderer.invoke('app:info'),
+  dragStart: () => {
+    ipcRenderer.send('windows:drag-start')
+  },
+  dragMove: () => {
+    ipcRenderer.send('windows:drag-move')
+  },
+  dragEnd: () => {
+    ipcRenderer.send('windows:drag-end')
+  },
+  showContextMenu: () => {
+    ipcRenderer.send('menu:context')
+  },
   updateSettings: (defaultPlacement: PlacementMode) =>
     ipcRenderer.invoke('settings:update-placement', defaultPlacement),
   onStateChanged: (listener) => {
@@ -34,13 +53,13 @@ const api: StickyApi = {
       ipcRenderer.removeListener('state:changed', handler)
     }
   },
-  onOpenCreateDialog: (listener) => {
-    const handler = (_event: unknown, request: CreateNoteDialogRequest): void => {
-      listener(request)
+  onFlushRequest: (listener) => {
+    const handler = (): void => {
+      listener()
     }
-    ipcRenderer.on('ui:open-create-dialog', handler)
+    ipcRenderer.on('ui:flush', handler)
     return () => {
-      ipcRenderer.removeListener('ui:open-create-dialog', handler)
+      ipcRenderer.removeListener('ui:flush', handler)
     }
   }
 }

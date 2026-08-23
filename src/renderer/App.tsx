@@ -1,58 +1,107 @@
-import { listAttachTargets } from '@shared/layout'
-import type { AppState, NoteColor } from '@shared/types'
+import { listAttachTargets, overlayNotePatch } from '@shared/layout'
+import type { AppState, UpdateNotePatch } from '@shared/types'
 import { COLOR_HEX, createEmptyState } from '@shared/types'
+import { untitledLabel } from '@shared/labels'
 import { useEffect, useRef, useState } from 'react'
-import { CreateNoteDialog } from '@/features/notes/components/CreateNoteDialog'
-import { DisplayModeMenu } from '@/features/notes/components/DisplayModeMenu'
+import { NoteContextMenu } from '@/features/notes/components/NoteContextMenu'
 import { NoteEditor } from '@/features/notes/components/NoteEditor'
+import { DragStrip } from '@/features/windows/components/DragStrip'
 import { TabBar } from '@/features/windows/components/TabBar'
-import { TitleBar } from '@/features/windows/components/TitleBar'
-import { untitledLabel } from '@/lib/labels'
 import { readWindowId } from '@/lib/windowId'
 
-const SAVE_DELAY_MS = 280
+interface PendingEdit {
+  noteId: string
+  patch: UpdateNotePatch
+}
 
-function windowOption(state: AppState, windowId: string): { id: string; title: string; noteCount: number } | undefined {
-  const windowState = state.windows.find((item) => item.id === windowId)
-  if (!windowState) {
-    return undefined
+function mergePending(state: AppState, pending: PendingEdit | null): AppState {
+  if (!pending) {
+    return state
   }
-  const active = state.notes.find((note) => note.id === windowState.activeNoteId)
-  return {
-    id: windowState.id,
-    title: untitledLabel(active?.title ?? ''),
-    noteCount: windowState.noteIds.length
-  }
+  return overlayNotePatch(state, pending.noteId, pending.patch)
 }
 
 export function App() {
   const [windowId] = useState(readWindowId)
   const [state, setState] = useState<AppState>(createEmptyState)
   const [editing, setEditing] = useState(false)
-  const [createOpen, setCreateOpen] = useState(false)
-  const [placementOpen, setPlacementOpen] = useState(false)
-  const saveTimer = useRef<number | null>(null)
+  const [menuPoint, setMenuPoint] = useState<{ x: number; y: number } | null>(null)
+  const pendingRef = useRef<PendingEdit | null>(null)
+
+  const mergePatch = (noteId: string, patch: UpdateNotePatch): PendingEdit => {
+    const current = pendingRef.current
+    if (!current || current.noteId !== noteId) {
+      return { noteId, patch }
+    }
+    return {
+      noteId,
+      patch: {
+        ...(current.patch.title !== undefined ? { title: current.patch.title } : {}),
+        ...(current.patch.content !== undefined ? { content: current.patch.content } : {}),
+        ...(current.patch.color !== undefined ? { color: current.patch.color } : {}),
+        ...(patch.title !== undefined ? { title: patch.title } : {}),
+        ...(patch.content !== undefined ? { content: patch.content } : {}),
+        ...(patch.color !== undefined ? { color: patch.color } : {})
+      }
+    }
+  }
+
+  const persistNow = (noteId: string, patch: UpdateNotePatch): void => {
+    const merged = mergePatch(noteId, patch)
+    pendingRef.current = merged
+    setState((currentState) => overlayNotePatch(currentState, noteId, merged.patch))
+    void window.sticky.updateNote(noteId, merged.patch).then((saved) => {
+      const pending = pendingRef.current
+      if (!pending || pending.noteId !== noteId) {
+        setState(saved)
+        return
+      }
+      const note = saved.notes.find((item) => item.id === noteId)
+      const caughtUp =
+        (pending.patch.title === undefined || note?.title === pending.patch.title) &&
+        (pending.patch.content === undefined || note?.content === pending.patch.content) &&
+        (pending.patch.color === undefined || note?.color === pending.patch.color)
+      if (caughtUp) {
+        pendingRef.current = null
+        setState(saved)
+        return
+      }
+      setState(overlayNotePatch(saved, pending.noteId, pending.patch))
+    })
+  }
+
+  const flushPending = (): void => {
+    const pending = pendingRef.current
+    if (!pending) {
+      return
+    }
+    const saved = window.sticky.updateNoteNow(pending.noteId, pending.patch)
+    pendingRef.current = null
+    setState(saved)
+  }
 
   useEffect(() => {
     let cancelled = false
     void window.sticky.getState().then((next) => {
       if (!cancelled) {
-        setState(next)
+        setState(mergePending(next, pendingRef.current))
       }
     })
     const stopState = window.sticky.onStateChanged((next) => {
-      setState(next)
+      setState(mergePending(next, pendingRef.current))
     })
-    const stopDialog = window.sticky.onOpenCreateDialog(() => {
-      setCreateOpen(true)
+    const stopFlush = window.sticky.onFlushRequest(() => {
+      flushPending()
     })
+    const onUnload = (): void => {
+      flushPending()
+    }
+    window.addEventListener('beforeunload', onUnload)
     return () => {
       cancelled = true
       stopState()
-      stopDialog()
-      if (saveTimer.current !== null) {
-        window.clearTimeout(saveTimer.current)
-      }
+      stopFlush()
+      window.removeEventListener('beforeunload', onUnload)
     }
   }, [])
 
@@ -67,11 +116,13 @@ export function App() {
       const withMod = event.ctrlKey || event.metaKey
       if (withMod && event.key.toLowerCase() === 'n') {
         event.preventDefault()
-        setCreateOpen(true)
-      }
-      if (withMod && event.key.toLowerCase() === 'e') {
-        event.preventDefault()
-        setEditing((value) => !value)
+        flushPending()
+        void window.sticky.createNote({
+          title: '',
+          content: '',
+          color: 'yellow',
+          placement: 'new-window'
+        })
       }
     }
     window.addEventListener('keydown', onKeyDown)
@@ -80,139 +131,131 @@ export function App() {
     }
   }, [])
 
-  const queueUpdate = (noteId: string, patch: { title?: string; content?: string; color?: NoteColor }): void => {
-    if (saveTimer.current !== null) {
-      window.clearTimeout(saveTimer.current)
-    }
-    saveTimer.current = window.setTimeout(() => {
-      void window.sticky.updateNote(noteId, patch)
-    }, SAVE_DELAY_MS)
-  }
-
   if (!windowState || !activeNote) {
     return <div className="flex h-full items-center justify-center text-sm text-black/50">このウィンドウは閉じられました</div>
   }
 
-  const attachTargets = listAttachTargets(state, activeNote.id)
-    .map((item) => windowOption(state, item.id))
-    .filter((item): item is NonNullable<typeof item> => item !== undefined)
-  const existingWindows = state.windows
-    .filter((item) => item.visible)
-    .map((item) => windowOption(state, item.id))
-    .filter((item): item is NonNullable<typeof item> => item !== undefined)
-  const isStandalone = windowState.noteIds.length === 1
+  const attachTargets = listAttachTargets(state, activeNote.id).flatMap((item) => {
+    const active = state.notes.find((note) => note.id === item.activeNoteId)
+    return [
+      {
+        id: item.id,
+        title: untitledLabel(active?.title ?? ''),
+        noteCount: item.noteIds.length
+      }
+    ]
+  })
 
   return (
-    <div className="relative flex h-full flex-col" style={{ backgroundColor: COLOR_HEX[activeNote.color] }}>
-      <TitleBar
-        alwaysOnTop={windowState.alwaysOnTop}
-        editing={editing}
-        color={activeNote.color}
-        placementOpen={placementOpen}
-        onToggleAlwaysOnTop={() => {
-          void window.sticky.setAlwaysOnTop(windowId, !windowState.alwaysOnTop)
-        }}
-        onToggleEditing={() => {
-          setEditing((value) => !value)
-        }}
-        onTogglePlacement={() => {
-          setPlacementOpen((value) => !value)
-        }}
-        onChangeColor={(color) => {
-          void window.sticky.updateNote(activeNote.id, { color })
-        }}
-        onCreate={() => {
-          setCreateOpen(true)
-        }}
-        onDelete={() => {
-          if (window.confirm('この付箋を削除しますか？')) {
-            void window.sticky.deleteNote(activeNote.id)
-          }
-        }}
+    <div
+      className="relative flex h-full flex-col"
+      style={{ backgroundColor: COLOR_HEX[activeNote.color] }}
+      onContextMenu={(event) => {
+        event.preventDefault()
+        event.stopPropagation()
+        flushPending()
+        setEditing(false)
+        setMenuPoint({ x: event.clientX, y: event.clientY })
+      }}
+    >
+      <DragStrip
         onMinimize={() => {
+          flushPending()
           void window.sticky.minimizeWindow(windowId)
         }}
-        onHide={() => {
+        onClose={() => {
+          flushPending()
           void window.sticky.hideWindow(windowId)
         }}
       />
-      {placementOpen ? (
-        <DisplayModeMenu
-          currentWindow={windowState}
-          isStandalone={isStandalone}
-          attachTargets={attachTargets}
-          onDetach={() => {
-            setPlacementOpen(false)
-            void window.sticky.changePlacement({ noteId: activeNote.id, mode: 'new-window' })
-          }}
-          onAttach={(targetWindowId) => {
-            setPlacementOpen(false)
-            void window.sticky.changePlacement({
-              noteId: activeNote.id,
-              mode: 'existing-tab',
-              targetWindowId
-            })
-          }}
-        />
-      ) : null}
       <TabBar
         notes={notes}
         activeNoteId={activeNote.id}
         onSelect={(noteId) => {
+          flushPending()
+          setEditing(false)
           void window.sticky.setActiveNote(windowId, noteId)
         }}
       />
       <NoteEditor
         note={activeNote}
         editing={editing}
+        onStartEditing={() => {
+          setMenuPoint(null)
+          setEditing(true)
+        }}
+        onStopEditing={() => {
+          flushPending()
+          setEditing(false)
+        }}
         onTitleChange={(title) => {
-          setState((current) => ({
-            ...current,
-            notes: current.notes.map((note) => (note.id === activeNote.id ? { ...note, title } : note))
-          }))
-          queueUpdate(activeNote.id, { title })
+          persistNow(activeNote.id, { title })
         }}
         onContentChange={(content) => {
-          setState((current) => ({
-            ...current,
-            notes: current.notes.map((note) => (note.id === activeNote.id ? { ...note, content } : note))
-          }))
-          queueUpdate(activeNote.id, { content })
+          persistNow(activeNote.id, { content })
         }}
       />
-      <CreateNoteDialog
-        key={createOpen ? 'open' : 'closed'}
-        open={createOpen}
-        defaultPlacement={state.settings.defaultPlacement}
-        defaultTargetWindowId={windowId}
-        existingWindows={existingWindows}
-        onClose={() => {
-          setCreateOpen(false)
-        }}
-        onSubmit={(input) => {
-          setCreateOpen(false)
-          if (input.placement === 'existing-tab') {
-            const targetWindowId = input.targetWindowId
-            if (!targetWindowId) {
-              return
-            }
+      {menuPoint ? (
+        <NoteContextMenu
+          x={menuPoint.x}
+          y={menuPoint.y}
+          standalone={windowState.noteIds.length === 1}
+          alwaysOnTop={windowState.alwaysOnTop}
+          currentColor={activeNote.color}
+          attachTargets={attachTargets}
+          onCreateWindow={() => {
             void window.sticky.createNote({
-              title: input.title,
+              title: '',
               content: '',
-              color: input.color,
+              color: 'yellow',
+              placement: 'new-window'
+            })
+          }}
+          onCreateTab={() => {
+            void window.sticky.createNote({
+              title: '',
+              content: '',
+              color: 'yellow',
               placement: 'existing-tab',
+              targetWindowId: windowId
+            })
+          }}
+          onDetach={() => {
+            void window.sticky.changePlacement({ noteId: activeNote.id, mode: 'new-window' })
+          }}
+          onAttach={(targetWindowId) => {
+            void window.sticky.changePlacement({
+              noteId: activeNote.id,
+              mode: 'existing-tab',
               targetWindowId
             })
-            return
-          }
-          void window.sticky.createNote({
-            title: input.title,
-            content: '',
-            color: input.color,
-            placement: 'new-window'
-          })
-        }}
-      />
+          }}
+          onChangeColor={(color) => {
+            persistNow(activeNote.id, { color })
+          }}
+          onToggleAlwaysOnTop={() => {
+            void window.sticky.setAlwaysOnTop(windowId, !windowState.alwaysOnTop)
+          }}
+          onDelete={() => {
+            if (window.confirm('この付箋を削除しますか？')) {
+              pendingRef.current = null
+              void window.sticky.deleteNote(activeNote.id)
+            }
+          }}
+          onMinimize={() => {
+            void window.sticky.minimizeWindow(windowId)
+          }}
+          onHide={() => {
+            void window.sticky.hideWindow(windowId)
+          }}
+          onAbout={() => {
+            void window.sticky.openAbout()
+          }}
+          onClose={() => {
+            setMenuPoint(null)
+          }}
+        />
+      ) : null}
     </div>
   )
 }

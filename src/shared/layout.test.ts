@@ -6,6 +6,8 @@ import {
   findWindowByNoteId,
   getOrphanNoteIds,
   listAttachTargets,
+  overlayNotePatch,
+  revealWindows,
   updateNote
 } from './layout'
 import { createEmptyState, type AppState, type NoteWindowState } from './types'
@@ -176,5 +178,25 @@ describe('listAttachTargets', () => {
     )
     const targets = listAttachTargets(twoWindows, 'note-1')
     expect(targets.map((window) => window.id)).toEqual(['win-2'])
+  })
+})
+
+describe('revealWindows', () => {
+  it('makes hidden windows visible again', () => {
+    const hidden: AppState = {
+      ...seedState(),
+      windows: seedState().windows.map((window) => ({ ...window, visible: false }))
+    }
+    const revealed = revealWindows(hidden)
+    expect(revealed.windows[0]?.visible).toBe(true)
+    expect(revealed.notes).toEqual(hidden.notes)
+  })
+})
+
+describe('overlayNotePatch', () => {
+  it('keeps in-progress text on top of a server snapshot', () => {
+    const next = overlayNotePatch(seedState(), 'note-1', { content: '入力中' })
+    expect(next.notes[0]?.content).toBe('入力中')
+    expect(next.notes[0]?.title).toBe('最初の付箋')
   })
 })

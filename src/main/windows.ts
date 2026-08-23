@@ -1,11 +1,19 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { BrowserWindow, type WebContents } from 'electron'
+import { BrowserWindow, screen, type WebContents } from 'electron'
 import { COLOR_HEX, MIN_WINDOW_SIZE, type AppState, type NoteWindowState } from '../shared/types'
 
 const windows = new Map<string, BrowserWindow>()
+const dragSessions = new Map<
+  number,
+  { offsetX: number; offsetY: number; width: number; height: number }
+>()
 
-function preloadPath(): string {
+function cursorPoint(): Electron.Point {
+  return screen.getCursorScreenPoint()
+}
+
+export function preloadPath(): string {
   const js = join(__dirname, '../preload/index.js')
   const mjs = join(__dirname, '../preload/index.mjs')
   const cjs = join(__dirname, '../preload/index.cjs')
@@ -18,14 +26,28 @@ function preloadPath(): string {
   return js
 }
 
-function rendererUrl(windowId: string): { kind: 'url'; value: string } | { kind: 'file'; value: string } {
+export function lockRendererNavigation(browserWindow: BrowserWindow): void {
+  browserWindow.webContents.on('will-navigate', (event, url) => {
+    const devServer = process.env['ELECTRON_RENDERER_URL']
+    const allowed = url.startsWith('file:') || (devServer !== undefined && url.startsWith(devServer))
+    if (!allowed) {
+      event.preventDefault()
+    }
+  })
+  browserWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+}
+
+export function loadRendererPage(browserWindow: BrowserWindow, query: Record<string, string>): void {
   const devServer = process.env['ELECTRON_RENDERER_URL']
   if (devServer) {
     const url = new URL(devServer)
-    url.searchParams.set('windowId', windowId)
-    return { kind: 'url', value: url.toString() }
+    for (const [key, value] of Object.entries(query)) {
+      url.searchParams.set(key, value)
+    }
+    void browserWindow.loadURL(url.toString())
+    return
   }
-  return { kind: 'file', value: join(__dirname, '../renderer/index.html') }
+  void browserWindow.loadFile(join(__dirname, '../renderer/index.html'), { query })
 }
 
 export function getBrowserWindow(windowId: string): BrowserWindow | undefined {
@@ -121,21 +143,19 @@ function spawnWindow(
     }
   })
 
-  const target = rendererUrl(windowState.id)
-  if (target.kind === 'url') {
-    void browserWindow.loadURL(target.value)
-  } else {
-    void browserWindow.loadFile(target.value, {
-      query: { windowId: windowState.id }
-    })
-  }
+  loadRendererPage(browserWindow, { windowId: windowState.id })
+  lockRendererNavigation(browserWindow)
 
   browserWindow.once('ready-to-show', () => {
     browserWindow.show()
   })
 
   const persistBounds = (): void => {
-    if (browserWindow.isDestroyed() || browserWindow.isMinimized()) {
+    if (
+      browserWindow.isDestroyed() ||
+      browserWindow.isMinimized() ||
+      dragSessions.has(browserWindow.id)
+    ) {
       return
     }
     const bounds = browserWindow.getBounds()
@@ -151,6 +171,9 @@ function spawnWindow(
   browserWindow.on('resized', persistBounds)
   browserWindow.on('close', (event) => {
     event.preventDefault()
+    if (!browserWindow.isDestroyed()) {
+      browserWindow.webContents.send('ui:flush')
+    }
     handlers.onClosed(windowState.id)
   })
 
@@ -169,6 +192,52 @@ function applyWindowState(browserWindow: BrowserWindow, windowState: NoteWindowS
   if (!browserWindow.isVisible()) {
     browserWindow.show()
   }
+}
+
+export function beginWindowDrag(browserWindow: BrowserWindow): void {
+  const cursor = cursorPoint()
+  const bounds = browserWindow.getBounds()
+  dragSessions.set(browserWindow.id, {
+    offsetX: cursor.x - bounds.x,
+    offsetY: cursor.y - bounds.y,
+    width: bounds.width,
+    height: bounds.height
+  })
+}
+
+export function moveWindowDrag(browserWindow: BrowserWindow): void {
+  const session = dragSessions.get(browserWindow.id)
+  if (!session) {
+    return
+  }
+  const cursor = cursorPoint()
+  browserWindow.setBounds(
+    {
+      x: Math.round(cursor.x - session.offsetX),
+      y: Math.round(cursor.y - session.offsetY),
+      width: session.width,
+      height: session.height
+    },
+    false
+  )
+}
+
+export function endWindowDrag(
+  browserWindow: BrowserWindow,
+  onBoundsChanged: (bounds: NoteWindowState['bounds']) => void
+): void {
+  const session = dragSessions.get(browserWindow.id)
+  dragSessions.delete(browserWindow.id)
+  if (browserWindow.isDestroyed()) {
+    return
+  }
+  const current = browserWindow.getBounds()
+  onBoundsChanged({
+    x: current.x,
+    y: current.y,
+    width: session?.width ?? current.width,
+    height: session?.height ?? current.height
+  })
 }
 
 export function disposeAllWindows(): void {
