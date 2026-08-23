@@ -1,4 +1,5 @@
 export interface AuthorLink {
+  id: 'github' | 'zenn' | 'qiita'
   label: string
   href: string
 }
@@ -7,9 +8,9 @@ export const AUTHOR_NAME = '76Hata'
 export const AUTHOR_CREDIT = `Created by ${AUTHOR_NAME}`
 
 export const AUTHOR_LINKS: readonly AuthorLink[] = [
-  { label: 'GitHubプロフィール', href: 'https://github.com/76Hata' },
-  { label: 'Zenn', href: 'https://zenn.dev/76hata' },
-  { label: 'Qiita', href: 'https://qiita.com/76Hata' }
+  { id: 'github', label: 'GitHub', href: 'https://github.com/76Hata' },
+  { id: 'zenn', label: 'Zenn', href: 'https://zenn.dev/76hata' },
+  { id: 'qiita', label: 'Qiita', href: 'https://qiita.com/76Hata' }
 ]
 
 export function resolvedSafeHttpUrl(url: string): string | null {

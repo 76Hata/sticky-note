@@ -1,1 +1,1 @@
-export { COLOR_LABELS, PLACEMENT_LABELS, untitledLabel } from '@shared/labels'
+export { colorLabel, untitledLabel } from '@shared/labels'

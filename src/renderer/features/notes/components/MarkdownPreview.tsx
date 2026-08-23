@@ -1,47 +1,64 @@
+import { t, type Locale } from '@shared/i18n'
 import type { Components } from 'react-markdown'
+import { lazy, Suspense } from 'react'
 import ReactMarkdown from 'react-markdown'
 import rehypeSanitize from 'rehype-sanitize'
 import remarkGfm from 'remark-gfm'
-import { MermaidBlock } from './MermaidBlock'
+
+const MermaidBlock = lazy(async () => {
+  const module = await import('./MermaidBlock')
+  return { default: module.MermaidBlock }
+})
 
 interface MarkdownPreviewProps {
+  locale: Locale
   content: string
 }
 
-const components: Components = {
-  code({ className, children }) {
-    const text = String(children).replace(/\n$/, '')
-    const language = /language-([a-z0-9]+)/i.exec(className ?? '')?.[1]
-    if (language === 'mermaid') {
-      return <MermaidBlock chart={text} />
+function markdownComponents(locale: Locale): Components {
+  return {
+    code({ className, children }) {
+      const text = String(children).replace(/\n$/, '')
+      const language = /language-([a-z0-9]+)/i.exec(className ?? '')?.[1]
+      if (language === 'mermaid') {
+        return (
+          <Suspense fallback={<p className="text-xs text-black/50">{t(locale, 'drawingChart')}</p>}>
+            <MermaidBlock locale={locale} chart={text} />
+          </Suspense>
+        )
+      }
+      return <code className={className}>{text}</code>
+    },
+    a({ href, children }) {
+      return (
+        <a
+          href={href}
+          onClick={(event) => {
+            event.preventDefault()
+            if (href) {
+              void window.sticky.openHttp(href)
+            }
+          }}
+        >
+          {children}
+        </a>
+      )
     }
-    return <code className={className}>{text}</code>
-  },
-  a({ href, children }) {
-    return (
-      <a
-        href={href}
-        onClick={(event) => {
-          event.preventDefault()
-          if (href) {
-            void window.sticky.openHttp(href)
-          }
-        }}
-      >
-        {children}
-      </a>
-    )
   }
 }
 
-export function MarkdownPreview({ content }: MarkdownPreviewProps) {
+export function MarkdownPreview({ locale, content }: MarkdownPreviewProps) {
   if (content.trim().length === 0) {
-    return <p className="text-sm text-black/40">クリックして書き始める。ドラッグで移動できます。</p>
+    return <p className="text-sm text-black/40">{t(locale, 'emptyPreview')}</p>
   }
 
   return (
     <div className="markdown-body text-sm text-black/85">
-      <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeSanitize]} components={components}>
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm]}
+        rehypePlugins={[rehypeSanitize]}
+        components={markdownComponents(locale)}
+      >
         {content}
       </ReactMarkdown>
     </div>

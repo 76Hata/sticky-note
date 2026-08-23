@@ -4,7 +4,6 @@ import { BrowserWindow, Menu, Tray, app, ipcMain, nativeImage, shell } from 'ele
 import {
   changePlacement,
   createNote,
-  createWelcomeContent,
   deleteNote,
   getOrphanNoteIds,
   hideWindow,
@@ -15,10 +14,11 @@ import {
   setWindowBounds,
   updateNote
 } from '../shared/layout'
+import { createWelcomeContent, t, untitledLabel, type Locale } from '../shared/i18n'
 import type { ChangePlacementInput, CreateNoteInput, PlacementMode, UpdateNotePatch } from '../shared/types'
 import { createEmptyState, type AppState, type WindowBounds } from '../shared/types'
 import { resolvedAuthorUrl, resolvedSafeHttpUrl } from '../shared/author'
-import { closeAboutWindow, showAboutWindow } from './aboutWindow'
+import { closeAboutWindow, setAboutWindowTitle, showAboutWindow } from './aboutWindow'
 import { popupNoteContextMenu } from './contextMenu'
 import { loadState, saveState } from './store'
 import {
@@ -58,6 +58,11 @@ function applyNoteUpdate(noteId: string, patch: UpdateNotePatch, broadcast: bool
 
 function revealAllWindows(): void {
   applyState(revealWindows(state))
+  for (const windowState of state.windows) {
+    if (windowState.visible) {
+      focusWindow(windowState.id)
+    }
+  }
 }
 
 function syncWindows(): void {
@@ -88,15 +93,30 @@ function applyState(next: AppState): AppState {
   return state
 }
 
+function currentLocale(): Locale {
+  return state.settings.locale
+}
+
+function applyLocale(locale: Locale): AppState {
+  const next = applyState({
+    ...state,
+    settings: { ...state.settings, locale }
+  })
+  tray?.setToolTip(t(locale, 'trayTooltip'))
+  setAboutWindowTitle(locale)
+  return next
+}
+
 function seedWelcomeIfNeeded(current: AppState): AppState {
   if (current.notes.length > 0) {
     return current
   }
+  const locale = current.settings.locale
   return createNote(
     current,
     {
-      title: 'はじめに',
-      content: createWelcomeContent(),
+      title: t(locale, 'welcomeTitle'),
+      content: createWelcomeContent(locale),
       color: 'yellow',
       placement: 'new-window'
     },
@@ -108,7 +128,7 @@ function seedWelcomeIfNeeded(current: AppState): AppState {
 function windowTitle(windowId: string): string {
   const windowState = state.windows.find((item) => item.id === windowId)
   const active = state.notes.find((note) => note.id === windowState?.activeNoteId)
-  return active?.title.trim() || '無題'
+  return untitledLabel(currentLocale(), active?.title ?? '')
 }
 
 function iconImage(): Electron.NativeImage {
@@ -159,7 +179,7 @@ function rebuildTray(): void {
   const orphanItems = orphans.map((noteId) => {
     const note = state.notes.find((item) => item.id === noteId)
     return {
-      label: note?.title.trim() || '無題',
+      label: untitledLabel(currentLocale(), note?.title ?? ''),
       click: () => {
         applyState(reopenOrphanNote(state, noteId, newId()))
       }
@@ -169,37 +189,58 @@ function rebuildTray(): void {
   tray.setContextMenu(
     Menu.buildFromTemplate([
       {
-        label: '新しい付箋',
+        label: t(currentLocale(), 'trayNewNote'),
         click: () => {
           addBlankNote('new-window')
         }
       },
       { type: 'separator' },
       ...(windowItems.length > 0
-        ? [{ label: '表示中', enabled: false }, ...windowItems]
+        ? [{ label: t(currentLocale(), 'trayVisible'), enabled: false }, ...windowItems]
         : []),
       ...(hiddenItems.length > 0
-        ? [{ label: '非表示', enabled: false }, ...hiddenItems]
+        ? [{ label: t(currentLocale(), 'trayHidden'), enabled: false }, ...hiddenItems]
         : []),
       ...(orphanItems.length > 0
-        ? [{ label: '未配置', enabled: false }, ...orphanItems]
+        ? [{ label: t(currentLocale(), 'trayOrphan'), enabled: false }, ...orphanItems]
         : []),
       { type: 'separator' },
       {
-        label: 'すべての付箋を表示',
+        label: t(currentLocale(), 'trayShowAll'),
         click: () => {
           revealAllWindows()
         }
       },
+      {
+        label: t(currentLocale(), 'trayLanguage'),
+        submenu: [
+          {
+            label: t(currentLocale(), 'languageJapanese'),
+            type: 'radio',
+            checked: currentLocale() === 'ja',
+            click: () => {
+              applyLocale('ja')
+            }
+          },
+          {
+            label: t(currentLocale(), 'languageEnglish'),
+            type: 'radio',
+            checked: currentLocale() === 'en',
+            click: () => {
+              applyLocale('en')
+            }
+          }
+        ]
+      },
       { type: 'separator' },
       {
-        label: '作者について',
+        label: t(currentLocale(), 'trayAbout'),
         click: () => {
-          showAboutWindow()
+          showAboutWindow(currentLocale())
         }
       },
       {
-        label: '終了',
+        label: t(currentLocale(), 'trayQuit'),
         click: () => {
           quitting = true
           closeAboutWindow()
@@ -249,6 +290,9 @@ function addBlankNote(placement: 'new-window' | 'existing-tab', targetWindowId?:
 
 function registerIpc(): void {
   ipcMain.handle('state:get', () => state)
+  ipcMain.on('state:get-sync', (event) => {
+    event.returnValue = state
+  })
 
   ipcMain.handle('notes:create', (_event, input: CreateNoteInput) => {
     return applyState(createNote(state, input, { noteId: newId(), windowId: newId() }, Date.now()))
@@ -297,7 +341,7 @@ function registerIpc(): void {
   })
 
   ipcMain.handle('about:open', () => {
-    showAboutWindow()
+    showAboutWindow(currentLocale())
   })
 
   ipcMain.handle('about:close', () => {
@@ -371,8 +415,15 @@ function registerIpc(): void {
   ipcMain.handle('settings:update-placement', (_event, defaultPlacement: PlacementMode) => {
     return applyState({
       ...state,
-      settings: { defaultPlacement }
+      settings: { ...state.settings, defaultPlacement }
     })
+  })
+
+  ipcMain.handle('settings:update-locale', (_event, locale: Locale) => {
+    if (locale !== 'ja' && locale !== 'en') {
+      return state
+    }
+    return applyLocale(locale)
   })
 
   ipcMain.on('menu:context', (event) => {
@@ -410,7 +461,10 @@ function registerIpc(): void {
         applyState(hideWindow(state, id))
       },
       openAbout: () => {
-        showAboutWindow()
+        showAboutWindow(currentLocale())
+      },
+      setLocale: (locale) => {
+        applyLocale(locale)
       }
     })
   })
@@ -418,9 +472,9 @@ function registerIpc(): void {
 
 function createTray(): void {
   tray = new Tray(iconImage())
-  tray.setToolTip('付箋')
-  tray.on('double-click', () => {
-    addBlankNote('new-window')
+  tray.setToolTip(t(currentLocale(), 'trayTooltip'))
+  tray.on('click', () => {
+    revealAllWindows()
   })
   rebuildTray()
 }

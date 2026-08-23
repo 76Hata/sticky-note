@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { app } from 'electron'
+import { detectLocale } from '../shared/i18n'
 import { parseAppState } from '../shared/schema'
 import { createEmptyState, type AppState } from '../shared/types'
 
@@ -14,7 +15,13 @@ export function loadState(): AppState {
     const parsed = parseAppState(JSON.parse(raw) as unknown)
     return parsed
   } catch {
-    return createEmptyState()
+    return {
+      ...createEmptyState(),
+      settings: {
+        defaultPlacement: 'new-window',
+        locale: detectLocale(app.getLocale())
+      }
+    }
   }
 }
 

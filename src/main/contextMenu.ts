@@ -1,6 +1,7 @@
 import { BrowserWindow, Menu, dialog, type MenuItemConstructorOptions } from 'electron'
+import { formatMessage, t, type Locale } from '../shared/i18n'
+import { colorLabel, untitledLabel } from '../shared/labels'
 import { listAttachTargets } from '../shared/layout'
-import { COLOR_LABELS, untitledLabel } from '../shared/labels'
 import { NOTE_COLORS, type AppState, type NoteColor } from '../shared/types'
 
 interface ContextMenuActions {
@@ -14,12 +15,13 @@ interface ContextMenuActions {
   minimizeWindow: (windowId: string) => void
   hideWindow: (windowId: string) => void
   openAbout: () => void
+  setLocale: (locale: Locale) => void
 }
 
-function windowTitle(state: AppState, windowId: string): string {
+function windowTitle(state: AppState, windowId: string, locale: Locale): string {
   const windowState = state.windows.find((item) => item.id === windowId)
   const active = state.notes.find((note) => note.id === windowState?.activeNoteId)
-  return untitledLabel(active?.title ?? '')
+  return untitledLabel(locale, active?.title ?? '')
 }
 
 export function popupNoteContextMenu(
@@ -34,28 +36,29 @@ export function popupNoteContextMenu(
     return
   }
 
+  const locale = state.settings.locale
   const standalone = windowState.noteIds.length === 1
   const attachTargets = listAttachTargets(state, note.id)
 
   const template: MenuItemConstructorOptions[] = [
     {
-      label: '新しいウィンドウで追加',
+      label: t(locale, 'menuAddWindow'),
       click: () => {
         actions.createInNewWindow()
       }
     },
     {
-      label: 'このウィンドウにタブとして追加',
+      label: t(locale, 'menuAddTab'),
       click: () => {
         actions.createAsTab(windowId)
       }
     },
     { type: 'separator' },
     {
-      label: '表示形式',
+      label: t(locale, 'menuPlacement'),
       submenu: [
         {
-          label: '独立ウィンドウにする',
+          label: t(locale, 'menuDetach'),
           enabled: !standalone,
           click: () => {
             actions.detachNote(note.id)
@@ -63,24 +66,27 @@ export function popupNoteContextMenu(
         },
         attachTargets.length > 0
           ? {
-              label: '既存ウィンドウのタブにする',
+              label: t(locale, 'menuAttach'),
               submenu: attachTargets.map((target) => ({
-                label: `${windowTitle(state, target.id)}（${target.noteIds.length}）`,
+                label: formatMessage(t(locale, 'menuAttachTo'), {
+                  title: windowTitle(state, target.id, locale),
+                  count: target.noteIds.length
+                }),
                 click: () => {
                   actions.attachNote(note.id, target.id)
                 }
               }))
             }
           : {
-              label: '既存ウィンドウのタブにする',
+              label: t(locale, 'menuAttach'),
               enabled: false
             }
       ]
     },
     {
-      label: '色',
+      label: t(locale, 'menuColor'),
       submenu: NOTE_COLORS.map((color) => ({
-        label: COLOR_LABELS[color],
+        label: colorLabel(locale, color),
         type: 'radio',
         checked: note.color === color,
         click: () => {
@@ -89,7 +95,7 @@ export function popupNoteContextMenu(
       }))
     },
     {
-      label: '最前面に固定',
+      label: windowState.alwaysOnTop ? t(locale, 'menuUnpin') : t(locale, 'menuPin'),
       type: 'checkbox',
       checked: windowState.alwaysOnTop,
       click: () => {
@@ -98,14 +104,36 @@ export function popupNoteContextMenu(
     },
     { type: 'separator' },
     {
-      label: '削除',
+      label: t(locale, 'trayLanguage'),
+      submenu: [
+        {
+          label: t(locale, 'languageJapanese'),
+          type: 'radio',
+          checked: locale === 'ja',
+          click: () => {
+            actions.setLocale('ja')
+          }
+        },
+        {
+          label: t(locale, 'languageEnglish'),
+          type: 'radio',
+          checked: locale === 'en',
+          click: () => {
+            actions.setLocale('en')
+          }
+        }
+      ]
+    },
+    { type: 'separator' },
+    {
+      label: t(locale, 'menuDelete'),
       click: () => {
         const result = dialog.showMessageBoxSync(browserWindow, {
           type: 'question',
-          buttons: ['キャンセル', '削除'],
+          buttons: [t(locale, 'deleteCancel'), t(locale, 'menuDelete')],
           defaultId: 0,
           cancelId: 0,
-          message: 'この付箋を削除しますか？'
+          message: t(locale, 'deleteConfirm')
         })
         if (result === 1) {
           actions.deleteNote(note.id)
@@ -113,20 +141,20 @@ export function popupNoteContextMenu(
       }
     },
     {
-      label: '最小化',
+      label: t(locale, 'menuMinimize'),
       click: () => {
         actions.minimizeWindow(windowId)
       }
     },
     {
-      label: '閉じる',
+      label: t(locale, 'menuClose'),
       click: () => {
         actions.hideWindow(windowId)
       }
     },
     { type: 'separator' },
     {
-      label: '作者について',
+      label: t(locale, 'menuAbout'),
       click: () => {
         actions.openAbout()
       }

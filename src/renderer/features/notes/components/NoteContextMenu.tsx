@@ -1,5 +1,6 @@
+import { formatMessage, t, type Locale } from '@shared/i18n'
+import { colorLabel, untitledLabel } from '@shared/labels'
 import { COLOR_HEX, NOTE_COLORS, type NoteColor } from '@shared/types'
-import { COLOR_LABELS, untitledLabel } from '@shared/labels'
 import { useEffect, useRef } from 'react'
 
 interface AttachTarget {
@@ -9,6 +10,7 @@ interface AttachTarget {
 }
 
 interface NoteContextMenuProps {
+  locale: Locale
   x: number
   y: number
   standalone: boolean
@@ -21,6 +23,7 @@ interface NoteContextMenuProps {
   onAttach: (targetWindowId: string) => void
   onChangeColor: (color: NoteColor) => void
   onToggleAlwaysOnTop: () => void
+  onSetLocale: (locale: Locale) => void
   onDelete: () => void
   onMinimize: () => void
   onHide: () => void
@@ -29,6 +32,7 @@ interface NoteContextMenuProps {
 }
 
 export function NoteContextMenu({
+  locale,
   x,
   y,
   standalone,
@@ -41,6 +45,7 @@ export function NoteContextMenu({
   onAttach,
   onChangeColor,
   onToggleAlwaysOnTop,
+  onSetLocale,
   onDelete,
   onMinimize,
   onHide,
@@ -93,23 +98,23 @@ export function NoteContextMenu({
       }}
     >
       <MenuButton
-        label="新しいウィンドウで追加"
+        label={t(locale, 'menuAddWindow')}
         onClick={() => {
           onCreateWindow()
           onClose()
         }}
       />
       <MenuButton
-        label="このウィンドウにタブとして追加"
+        label={t(locale, 'menuAddTab')}
         onClick={() => {
           onCreateTab()
           onClose()
         }}
       />
       <div className="my-1 h-px bg-neutral-200" />
-      <p className="px-3 py-1 text-[11px] text-neutral-500">表示形式</p>
+      <p className="px-3 py-1 text-[11px] text-neutral-500">{t(locale, 'menuPlacement')}</p>
       <MenuButton
-        label="独立ウィンドウにする"
+        label={t(locale, 'menuDetach')}
         disabled={standalone}
         onClick={() => {
           onDetach()
@@ -117,12 +122,15 @@ export function NoteContextMenu({
         }}
       />
       {attachTargets.length === 0 ? (
-        <p className="px-3 py-1 text-neutral-400">追加できるウィンドウがありません</p>
+        <p className="px-3 py-1 text-neutral-400">{t(locale, 'menuNoAttachTarget')}</p>
       ) : (
         attachTargets.map((target) => (
           <MenuButton
             key={target.id}
-            label={`${untitledLabel(target.title)}（${target.noteCount}）にタブ追加`}
+            label={formatMessage(t(locale, 'menuAttachTo'), {
+              title: untitledLabel(locale, target.title),
+              count: target.noteCount
+            })}
             onClick={() => {
               onAttach(target.id)
               onClose()
@@ -131,7 +139,7 @@ export function NoteContextMenu({
         ))
       )}
       <div className="my-1 h-px bg-neutral-200" />
-      <p className="px-3 py-1 text-[11px] text-neutral-500">色</p>
+      <p className="px-3 py-1 text-[11px] text-neutral-500">{t(locale, 'menuColor')}</p>
       <div className="flex flex-wrap gap-1.5 px-3 py-1">
         {NOTE_COLORS.map((color) => (
           <button
@@ -139,7 +147,7 @@ export function NoteContextMenu({
             type="button"
             role="menuitemradio"
             aria-checked={currentColor === color}
-            title={COLOR_LABELS[color]}
+            title={colorLabel(locale, color)}
             className={`size-5 rounded-full border ${
               currentColor === color ? 'border-neutral-800' : 'border-black/15'
             }`}
@@ -152,29 +160,45 @@ export function NoteContextMenu({
         ))}
       </div>
       <MenuButton
-        label={alwaysOnTop ? '最前面を解除' : '最前面に固定'}
+        label={alwaysOnTop ? t(locale, 'menuUnpin') : t(locale, 'menuPin')}
         onClick={() => {
           onToggleAlwaysOnTop()
           onClose()
         }}
       />
       <div className="my-1 h-px bg-neutral-200" />
+      <p className="px-3 py-1 text-[11px] text-neutral-500">{t(locale, 'trayLanguage')}</p>
       <MenuButton
-        label="削除"
+        label={`${locale === 'ja' ? '✓ ' : ''}${t(locale, 'languageJapanese')}`}
+        onClick={() => {
+          onSetLocale('ja')
+          onClose()
+        }}
+      />
+      <MenuButton
+        label={`${locale === 'en' ? '✓ ' : ''}${t(locale, 'languageEnglish')}`}
+        onClick={() => {
+          onSetLocale('en')
+          onClose()
+        }}
+      />
+      <div className="my-1 h-px bg-neutral-200" />
+      <MenuButton
+        label={t(locale, 'menuDelete')}
         onClick={() => {
           onDelete()
           onClose()
         }}
       />
       <MenuButton
-        label="最小化"
+        label={t(locale, 'menuMinimize')}
         onClick={() => {
           onMinimize()
           onClose()
         }}
       />
       <MenuButton
-        label="閉じる"
+        label={t(locale, 'menuClose')}
         onClick={() => {
           onHide()
           onClose()
@@ -182,7 +206,7 @@ export function NoteContextMenu({
       />
       <div className="my-1 h-px bg-neutral-200" />
       <MenuButton
-        label="作者について"
+        label={t(locale, 'menuAbout')}
         onClick={() => {
           onAbout()
           onClose()

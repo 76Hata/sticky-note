@@ -115,7 +115,7 @@ export function createNote(
             }
           : window
       ),
-      settings: { defaultPlacement: 'existing-tab' }
+      settings: { ...state.settings, defaultPlacement: 'existing-tab' }
     }
   }
 
@@ -131,7 +131,7 @@ export function createNote(
   return {
     notes: [...state.notes, note],
     windows: [...state.windows, newWindow],
-    settings: { defaultPlacement: 'new-window' }
+    settings: { ...state.settings, defaultPlacement: 'new-window' }
   }
 }
 
@@ -332,21 +332,3 @@ export function overlayNotePatch(state: AppState, noteId: string, patch: UpdateN
   }
 }
 
-export function createWelcomeContent(): string {
-  return [
-    '# ようこそ',
-    '',
-    'この付箋は **Markdown** と **Mermaid** に対応しています。',
-    '',
-    '- 新しいウィンドウ、または既存ウィンドウのタブとして追加できます',
-    '- 作成後も、タイトルバーの「表示形式」から切り替えられます',
-    '',
-    '```mermaid',
-    'flowchart LR',
-    '  A[新しいウィンドウ] --> C[付箋]',
-    '  B[既存ウィンドウのタブ] --> C',
-    '  C --> D[あとから変更可能]',
-    '```',
-    ''
-  ].join('\n')
-}

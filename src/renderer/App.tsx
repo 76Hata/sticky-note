@@ -1,7 +1,8 @@
+import { t } from '@shared/i18n'
+import { untitledLabel } from '@shared/labels'
 import { listAttachTargets, overlayNotePatch } from '@shared/layout'
 import type { AppState, UpdateNotePatch } from '@shared/types'
-import { COLOR_HEX, createEmptyState } from '@shared/types'
-import { untitledLabel } from '@shared/labels'
+import { COLOR_HEX } from '@shared/types'
 import { useEffect, useRef, useState } from 'react'
 import { NoteContextMenu } from '@/features/notes/components/NoteContextMenu'
 import { NoteEditor } from '@/features/notes/components/NoteEditor'
@@ -23,7 +24,7 @@ function mergePending(state: AppState, pending: PendingEdit | null): AppState {
 
 export function App() {
   const [windowId] = useState(readWindowId)
-  const [state, setState] = useState<AppState>(createEmptyState)
+  const [state, setState] = useState<AppState>(() => window.sticky.getStateNow())
   const [editing, setEditing] = useState(false)
   const [menuPoint, setMenuPoint] = useState<{ x: number; y: number } | null>(null)
   const pendingRef = useRef<PendingEdit | null>(null)
@@ -81,12 +82,10 @@ export function App() {
   }
 
   useEffect(() => {
-    let cancelled = false
-    void window.sticky.getState().then((next) => {
-      if (!cancelled) {
-        setState(mergePending(next, pendingRef.current))
-      }
-    })
+    document.documentElement.lang = state.settings.locale
+  }, [state.settings.locale])
+
+  useEffect(() => {
     const stopState = window.sticky.onStateChanged((next) => {
       setState(mergePending(next, pendingRef.current))
     })
@@ -98,7 +97,6 @@ export function App() {
     }
     window.addEventListener('beforeunload', onUnload)
     return () => {
-      cancelled = true
       stopState()
       stopFlush()
       window.removeEventListener('beforeunload', onUnload)
@@ -131,8 +129,14 @@ export function App() {
     }
   }, [])
 
+  const locale = state.settings.locale
+
   if (!windowState || !activeNote) {
-    return <div className="flex h-full items-center justify-center text-sm text-black/50">このウィンドウは閉じられました</div>
+    return (
+      <div className="flex h-full items-center justify-center text-sm text-black/50">
+        {t(locale, 'windowClosed')}
+      </div>
+    )
   }
 
   const attachTargets = listAttachTargets(state, activeNote.id).flatMap((item) => {
@@ -140,7 +144,7 @@ export function App() {
     return [
       {
         id: item.id,
-        title: untitledLabel(active?.title ?? ''),
+        title: untitledLabel(locale, active?.title ?? ''),
         noteCount: item.noteIds.length
       }
     ]
@@ -159,6 +163,7 @@ export function App() {
       }}
     >
       <DragStrip
+        locale={locale}
         onMinimize={() => {
           flushPending()
           void window.sticky.minimizeWindow(windowId)
@@ -169,6 +174,7 @@ export function App() {
         }}
       />
       <TabBar
+        locale={locale}
         notes={notes}
         activeNoteId={activeNote.id}
         onSelect={(noteId) => {
@@ -178,6 +184,7 @@ export function App() {
         }}
       />
       <NoteEditor
+        locale={locale}
         note={activeNote}
         editing={editing}
         onStartEditing={() => {
@@ -197,6 +204,7 @@ export function App() {
       />
       {menuPoint ? (
         <NoteContextMenu
+          locale={locale}
           x={menuPoint.x}
           y={menuPoint.y}
           standalone={windowState.noteIds.length === 1}
@@ -236,8 +244,11 @@ export function App() {
           onToggleAlwaysOnTop={() => {
             void window.sticky.setAlwaysOnTop(windowId, !windowState.alwaysOnTop)
           }}
+          onSetLocale={(nextLocale) => {
+            void window.sticky.updateLocale(nextLocale)
+          }}
           onDelete={() => {
-            if (window.confirm('この付箋を削除しますか？')) {
+            if (window.confirm(t(locale, 'deleteConfirm'))) {
               pendingRef.current = null
               void window.sticky.deleteNote(activeNote.id)
             }

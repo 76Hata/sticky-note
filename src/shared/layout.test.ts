@@ -33,7 +33,7 @@ function seedState(): AppState {
       }
     ],
     windows: [firstWindow],
-    settings: { defaultPlacement: 'new-window' }
+    settings: { defaultPlacement: 'new-window', locale: 'ja' }
   }
 }
 
@@ -56,6 +56,7 @@ describe('createNote', () => {
     const created = next.windows.find((window) => window.id === 'win-2')
     expect(created?.noteIds).toEqual(['note-2'])
     expect(next.settings.defaultPlacement).toBe('new-window')
+    expect(next.settings.locale).toBe('ja')
   })
 
   it('appends a tab to an existing window', () => {

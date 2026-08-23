@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { BrowserWindow, screen, type WebContents } from 'electron'
+import { untitledLabel } from '../shared/i18n'
 import { COLOR_HEX, MIN_WINDOW_SIZE, type AppState, type NoteWindowState } from '../shared/types'
 
 const windows = new Map<string, BrowserWindow>()
@@ -90,24 +91,27 @@ export function createOrUpdateWindows(
     onClosed: (windowId: string) => void
   }
 ): void {
-  const visible = state.windows.filter((window) => window.visible)
-  const visibleIds = new Set(visible.map((window) => window.id))
+  const remainingIds = new Set(state.windows.map((window) => window.id))
 
   for (const [windowId, browserWindow] of windows) {
-    if (!visibleIds.has(windowId) && !browserWindow.isDestroyed()) {
-      browserWindow.removeAllListeners('close')
-      browserWindow.close()
+    if (!remainingIds.has(windowId)) {
+      if (!browserWindow.isDestroyed()) {
+        browserWindow.removeAllListeners('close')
+        browserWindow.close()
+      }
       windows.delete(windowId)
     }
   }
 
-  for (const windowState of visible) {
+  for (const windowState of state.windows) {
     const existing = windows.get(windowState.id)
     if (existing && !existing.isDestroyed()) {
       applyWindowState(existing, windowState, state)
       continue
     }
-    windows.set(windowState.id, spawnWindow(windowState, state, handlers))
+    if (windowState.visible) {
+      windows.set(windowState.id, spawnWindow(windowState, state, handlers))
+    }
   }
 }
 
@@ -129,17 +133,19 @@ function spawnWindow(
     minHeight: MIN_WINDOW_SIZE.height,
     frame: false,
     show: false,
+    skipTaskbar: true,
     fullscreenable: false,
     autoHideMenuBar: true,
     alwaysOnTop: windowState.alwaysOnTop,
     backgroundColor: COLOR_HEX[activeNote?.color ?? 'yellow'],
-    title: activeNote?.title || '無題',
+    title: untitledLabel(state.settings.locale, activeNote?.title ?? ''),
     webPreferences: {
       preload: preloadPath(),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: false,
-      spellcheck: false
+      spellcheck: false,
+      backgroundThrottling: false
     }
   })
 
@@ -181,16 +187,26 @@ function spawnWindow(
 }
 
 function applyWindowState(browserWindow: BrowserWindow, windowState: NoteWindowState, state: AppState): void {
+  browserWindow.setSkipTaskbar(true)
   if (browserWindow.isAlwaysOnTop() !== windowState.alwaysOnTop) {
     browserWindow.setAlwaysOnTop(windowState.alwaysOnTop)
   }
   const activeNote = state.notes.find((note) => note.id === windowState.activeNoteId)
-  browserWindow.setTitle(activeNote?.title || '無題')
+  browserWindow.setTitle(untitledLabel(state.settings.locale, activeNote?.title ?? ''))
   if (activeNote) {
     browserWindow.setBackgroundColor(COLOR_HEX[activeNote.color])
   }
-  if (!browserWindow.isVisible()) {
-    browserWindow.show()
+  if (windowState.visible) {
+    if (browserWindow.isMinimized()) {
+      browserWindow.restore()
+    }
+    if (!browserWindow.isVisible()) {
+      browserWindow.show()
+    }
+    return
+  }
+  if (browserWindow.isVisible() || browserWindow.isMinimized()) {
+    browserWindow.hide()
   }
 }
 

@@ -1,3 +1,4 @@
+import { t, type Locale } from '@shared/i18n'
 import type { Note } from '@shared/types'
 import {
   countVisibleFromStart,
@@ -13,6 +14,7 @@ import { untitledLabel } from '@/lib/labels'
 import { useEffect, useRef, useState } from 'react'
 
 interface TabBarProps {
+  locale: Locale
   notes: Note[]
   activeNoteId: string
   onSelect: (noteId: string) => void
@@ -38,7 +40,7 @@ function resolveOverflow(notes: readonly Note[], start: number, widths: readonly
   }
 }
 
-export function TabBar({ notes, activeNoteId, onSelect }: TabBarProps) {
+export function TabBar({ locale, notes, activeNoteId, onSelect }: TabBarProps) {
   const rowRef = useRef<HTMLDivElement | null>(null)
   const trackRef = useRef<HTMLDivElement | null>(null)
   const [start, setStart] = useState(0)
@@ -111,7 +113,7 @@ export function TabBar({ notes, activeNoteId, onSelect }: TabBarProps) {
   return (
     <div className="app-no-drag px-2 pb-1">
       <div ref={rowRef} className="flex items-end">
-        <div className="min-w-0 flex-1 overflow-hidden" role="tablist" aria-label="付箋タブ">
+        <div className="min-w-0 flex-1 overflow-hidden" role="tablist" aria-label={t(locale, 'tabList')}>
           <div
             ref={trackRef}
             className="flex w-max gap-1 text-xs"
@@ -126,7 +128,7 @@ export function TabBar({ notes, activeNoteId, onSelect }: TabBarProps) {
                   data-note-tab=""
                   role="tab"
                   aria-selected={selected}
-                  title={untitledLabel(note.title)}
+                  title={untitledLabel(locale, note.title)}
                   className={`min-w-[3em] max-w-[8rem] shrink-0 truncate rounded-t-md px-1.5 py-1 ${
                     selected ? 'bg-white/70 font-semibold' : 'bg-black/5 hover:bg-white/40'
                   }`}
@@ -134,7 +136,7 @@ export function TabBar({ notes, activeNoteId, onSelect }: TabBarProps) {
                     onSelect(note.id)
                   }}
                 >
-                  {untitledLabel(note.title)}
+                  {untitledLabel(locale, note.title)}
                 </button>
               )
             })}
@@ -146,7 +148,7 @@ export function TabBar({ notes, activeNoteId, onSelect }: TabBarProps) {
               <button
                 type="button"
                 className="rounded px-1 py-1 text-xs hover:bg-black/10"
-                aria-label="左のタブを表示"
+                aria-label={t(locale, 'tabPrev')}
                 onClick={() => {
                   setStart((current) => shiftTabStart(current, -1, notes.length, overflow.visibleCount))
                 }}
@@ -158,7 +160,7 @@ export function TabBar({ notes, activeNoteId, onSelect }: TabBarProps) {
               <button
                 type="button"
                 className="rounded px-1 py-1 text-xs hover:bg-black/10"
-                aria-label="右のタブを表示"
+                aria-label={t(locale, 'tabNext')}
                 onClick={() => {
                   setStart((current) => shiftTabStart(current, 1, notes.length, overflow.visibleCount))
                 }}

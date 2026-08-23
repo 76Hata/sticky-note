@@ -2,6 +2,7 @@ export const NOTE_COLORS = ['yellow', 'pink', 'blue', 'green', 'purple', 'orange
 export type NoteColor = (typeof NOTE_COLORS)[number]
 
 export type PlacementMode = 'new-window' | 'existing-tab'
+export type { Locale } from './i18n'
 
 export interface Note {
   id: string
@@ -30,6 +31,7 @@ export interface NoteWindowState {
 
 export interface Settings {
   defaultPlacement: PlacementMode
+  locale: import('./i18n').Locale
 }
 
 export interface AppState {
@@ -82,7 +84,8 @@ export function createEmptyState(): AppState {
     notes: [],
     windows: [],
     settings: {
-      defaultPlacement: 'new-window'
+      defaultPlacement: 'new-window',
+      locale: 'ja'
     }
   }
 }

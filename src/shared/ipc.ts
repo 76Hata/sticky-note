@@ -2,6 +2,7 @@ import type {
   AppState,
   ChangePlacementInput,
   CreateNoteInput,
+  Locale,
   NoteColor,
   PlacementMode,
   UpdateNotePatch,
@@ -16,6 +17,7 @@ export interface WindowSummary {
 
 export interface StickyApi {
   getState: () => Promise<AppState>
+  getStateNow: () => AppState
   createNote: (input: CreateNoteInput) => Promise<AppState>
   updateNote: (noteId: string, patch: UpdateNotePatch) => Promise<AppState>
   updateNoteNow: (noteId: string, patch: UpdateNotePatch) => AppState
@@ -36,8 +38,9 @@ export interface StickyApi {
   dragEnd: () => void
   showContextMenu: () => void
   updateSettings: (defaultPlacement: PlacementMode) => Promise<AppState>
+  updateLocale: (locale: Locale) => Promise<AppState>
   onStateChanged: (listener: (state: AppState) => void) => () => void
   onFlushRequest: (listener: () => void) => () => void
 }
 
-export type { AppState, ChangePlacementInput, CreateNoteInput, NoteColor, PlacementMode, UpdateNotePatch, WindowBounds }
+export type { AppState, ChangePlacementInput, CreateNoteInput, Locale, NoteColor, PlacementMode, UpdateNotePatch, WindowBounds }

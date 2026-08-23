@@ -1,20 +1,35 @@
-import { AUTHOR_CREDIT, AUTHOR_LINKS } from '@shared/author'
-import { COLOR_HEX } from '@shared/types'
+import { AUTHOR_CREDIT, AUTHOR_LINKS, type AuthorLink } from '@shared/author'
+import { t, type Locale } from '@shared/i18n'
+import { COLOR_HEX, type AppState } from '@shared/types'
 import { DragStrip } from '@/features/windows/components/DragStrip'
 import { useEffect, useState } from 'react'
 
+function authorLinkLabel(locale: Locale, id: AuthorLink['id'], fallback: string): string {
+  return id === 'github' ? t(locale, 'aboutGithub') : fallback
+}
+
 export function AboutPage() {
   const [version, setVersion] = useState('')
+  const [locale, setLocale] = useState<Locale>(() => window.sticky.getStateNow().settings.locale)
 
   useEffect(() => {
     void window.sticky.getAppInfo().then((info) => {
       setVersion(info.version)
     })
+    const stop = window.sticky.onStateChanged((next: AppState) => {
+      setLocale(next.settings.locale)
+    })
+    return stop
   }, [])
+
+  useEffect(() => {
+    document.documentElement.lang = locale
+  }, [locale])
 
   return (
     <div className="flex h-full flex-col" style={{ backgroundColor: COLOR_HEX.yellow }}>
       <DragStrip
+        locale={locale}
         onMinimize={() => {
           void window.sticky.minimizeSelf()
         }}
@@ -23,7 +38,7 @@ export function AboutPage() {
         }}
       />
       <div className="app-no-drag flex min-h-0 flex-1 flex-col px-5 pb-5 pt-3 text-neutral-800">
-        <h1 className="text-lg font-bold">作者情報</h1>
+        <h1 className="text-lg font-bold">{t(locale, 'aboutTitle')}</h1>
         {version ? <p className="mt-1 text-xs text-black/50">StickyNote {version}</p> : null}
 
         <p className="mt-6 text-base">{AUTHOR_CREDIT}</p>
@@ -38,7 +53,7 @@ export function AboutPage() {
                   void window.sticky.openExternal(link.href)
                 }}
               >
-                {link.label}
+                {authorLinkLabel(locale, link.id, link.label)}
               </button>
             </li>
           ))}

@@ -3,6 +3,7 @@ import type {
   AppState,
   ChangePlacementInput,
   CreateNoteInput,
+  Locale,
   PlacementMode,
   StickyApi,
   UpdateNotePatch
@@ -10,6 +11,7 @@ import type {
 
 const api: StickyApi = {
   getState: () => ipcRenderer.invoke('state:get'),
+  getStateNow: () => ipcRenderer.sendSync('state:get-sync') as AppState,
   createNote: (input: CreateNoteInput) => ipcRenderer.invoke('notes:create', input),
   updateNote: (noteId: string, patch: UpdateNotePatch) =>
     ipcRenderer.invoke('notes:update', noteId, patch),
@@ -44,6 +46,7 @@ const api: StickyApi = {
   },
   updateSettings: (defaultPlacement: PlacementMode) =>
     ipcRenderer.invoke('settings:update-placement', defaultPlacement),
+  updateLocale: (locale: Locale) => ipcRenderer.invoke('settings:update-locale', locale),
   onStateChanged: (listener) => {
     const handler = (_event: unknown, next: AppState): void => {
       listener(next)

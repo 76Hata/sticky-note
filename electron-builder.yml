@@ -25,10 +25,18 @@ win:
       arch:
         - x64
 nsis:
-  oneClick: true
+  oneClick: false
   perMachine: false
-  shortcutName: 付箋
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: StickyNote
   uninstallDisplayName: StickyNote
+  include: installer/startup-option.nsh
+  displayLanguageSelector: true
+  installerLanguages:
+    - en_US
+    - ja_JP
   artifactName: StickyNote-Setup-${version}.exe
 portable:
   artifactName: StickyNote-Portable-${version}.exe
