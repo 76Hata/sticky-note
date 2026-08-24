@@ -24,6 +24,7 @@ export interface StickyApi {
   deleteNote: (noteId: string) => Promise<AppState>
   changePlacement: (input: ChangePlacementInput) => Promise<AppState>
   setActiveNote: (windowId: string, noteId: string) => Promise<AppState>
+  reorderNotes: (windowId: string, noteId: string, insertIndex: number) => Promise<AppState>
   setAlwaysOnTop: (windowId: string, value: boolean) => Promise<AppState>
   hideWindow: (windowId: string) => Promise<void>
   minimizeWindow: (windowId: string) => Promise<void>

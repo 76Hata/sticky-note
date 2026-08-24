@@ -67,6 +67,7 @@ const ja = {
   tabList: '付箋タブ',
   tabPrev: '左のタブを表示',
   tabNext: '右のタブを表示',
+  tabReorder: 'ドラッグして並べ替え',
   aboutTitle: '作者情報',
   aboutGithub: 'GitHubプロフィール'
 } as const
@@ -137,6 +138,7 @@ const en: { [K in keyof typeof ja]: string } = {
   tabList: 'Note tabs',
   tabPrev: 'Show previous tab',
   tabNext: 'Show next tab',
+  tabReorder: 'Drag to reorder',
   aboutTitle: 'Author',
   aboutGithub: 'GitHub profile'
 }

@@ -45,6 +45,8 @@ npm run build:win
 | `StickyNote-Portable-x.y.z.exe` | インストール不要。ダブルクリックで起動 |
 | `StickyNote-Setup-x.y.z.exe` | スタートメニューにショートカットを作るインストーラー。インストール時に Windows 起動時の自動起動を選べます（既定はオフ） |
 
+新しいバージョンをビルドすると、ひとつ前までの `StickyNote-Portable-*.exe` / `StickyNote-Setup-*.exe` は `release/OLD/` に移します。
+
 `release/` と `out/` は再生成物なので Git には入れません。配布するときは GitHub Releases を使ってください。
 
 ## データの保存場所

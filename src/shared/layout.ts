@@ -1,3 +1,4 @@
+import { moveNoteId } from './tabReorder'
 import {
   DEFAULT_BOUNDS,
   type AppState,
@@ -226,6 +227,29 @@ export function changePlacement(
           }
         : window
     )
+  }
+}
+
+export function reorderWindowNotes(
+  state: AppState,
+  windowId: string,
+  noteId: string,
+  insertIndex: number
+): AppState {
+  const window = requireWindow(state, windowId)
+  if (!window.noteIds.includes(noteId)) {
+    throw new LayoutError('NOTE_NOT_IN_WINDOW', 'Note is not in the target window')
+  }
+  if (!Number.isInteger(insertIndex)) {
+    throw new LayoutError('INVALID_INSERT_INDEX', 'Tab insert index must be an integer')
+  }
+  const noteIds = moveNoteId(window.noteIds, noteId, insertIndex)
+  if (noteIds.every((id, index) => id === window.noteIds[index])) {
+    return state
+  }
+  return {
+    ...state,
+    windows: state.windows.map((item) => (item.id === windowId ? { ...item, noteIds } : item))
   }
 }
 

@@ -1,4 +1,5 @@
 import { t, type Locale } from '@shared/i18n'
+import { insertIndexFromX, moveNoteId, tabMidpoints } from '@shared/tabReorder'
 import type { Note } from '@shared/types'
 import {
   countVisibleFromStart,
@@ -18,13 +19,34 @@ interface TabBarProps {
   notes: Note[]
   activeNoteId: string
   onSelect: (noteId: string) => void
+  onReorder: (noteId: string, insertIndex: number) => void
 }
 
 const TAB_GAP_PX = 4
 const CONTROL_SLOT_PX = 44
+const DRAG_THRESHOLD_PX = 6
+
+interface TabPress {
+  noteId: string
+  x: number
+  y: number
+}
+
+interface TabDrag {
+  noteId: string
+  insertIndex: number
+  midpoints: number[]
+}
 
 function measureTabWidths(track: HTMLElement): number[] {
   return [...track.querySelectorAll<HTMLElement>('[data-note-tab]')].map((tab) => tab.offsetWidth)
+}
+
+function remainingTabMidpoints(track: HTMLElement, draggingId: string): number[] {
+  const rects = [...track.querySelectorAll<HTMLElement>('[data-note-tab]')]
+    .filter((tab) => tab.dataset.noteId !== draggingId)
+    .map((tab) => tab.getBoundingClientRect())
+  return tabMidpoints(rects)
 }
 
 function resolveOverflow(notes: readonly Note[], start: number, widths: readonly number[], rowWidth: number) {
@@ -40,13 +62,16 @@ function resolveOverflow(notes: readonly Note[], start: number, widths: readonly
   }
 }
 
-export function TabBar({ locale, notes, activeNoteId, onSelect }: TabBarProps) {
+export function TabBar({ locale, notes, activeNoteId, onSelect, onReorder }: TabBarProps) {
   const rowRef = useRef<HTMLDivElement | null>(null)
   const trackRef = useRef<HTMLDivElement | null>(null)
+  const pressRef = useRef<TabPress | null>(null)
+  const dragRef = useRef<TabDrag | null>(null)
   const [start, setStart] = useState(0)
   const [widths, setWidths] = useState<number[]>([])
   const [rowWidth, setRowWidth] = useState(0)
   const [trackedActiveId, setTrackedActiveId] = useState(activeNoteId)
+  const [drag, setDrag] = useState<TabDrag | null>(null)
   const measureKey = notes.map((note) => `${note.id}:${note.title}`).join('|')
 
   if (activeNoteId !== trackedActiveId) {
@@ -81,7 +106,7 @@ export function TabBar({ locale, notes, activeNoteId, onSelect }: TabBarProps) {
       return
     }
     const onWheel = (event: WheelEvent): void => {
-      if (notes.length <= 1) {
+      if (notes.length <= 1 || dragRef.current) {
         return
       }
       const direction = wheelTabDelta(event.deltaX, event.deltaY)
@@ -103,11 +128,71 @@ export function TabBar({ locale, notes, activeNoteId, onSelect }: TabBarProps) {
     }
   }, [notes, rowWidth, widths])
 
+  useEffect(() => {
+    const onMove = (event: PointerEvent): void => {
+      const press = pressRef.current
+      const track = trackRef.current
+      if (!press || !track) {
+        return
+      }
+      const current = dragRef.current
+      if (!current) {
+        const distance = Math.hypot(event.clientX - press.x, event.clientY - press.y)
+        if (distance < DRAG_THRESHOLD_PX) {
+          return
+        }
+        const next: TabDrag = {
+          noteId: press.noteId,
+          midpoints: remainingTabMidpoints(track, press.noteId),
+          insertIndex: insertIndexFromX(remainingTabMidpoints(track, press.noteId), event.clientX)
+        }
+        dragRef.current = next
+        setDrag(next)
+        return
+      }
+      const insertIndex = insertIndexFromX(current.midpoints, event.clientX)
+      if (insertIndex === current.insertIndex) {
+        return
+      }
+      const next = { ...current, insertIndex }
+      dragRef.current = next
+      setDrag(next)
+    }
+    const onUp = (): void => {
+      const press = pressRef.current
+      const current = dragRef.current
+      pressRef.current = null
+      dragRef.current = null
+      setDrag(null)
+      if (!press) {
+        return
+      }
+      if (current) {
+        onReorder(current.noteId, current.insertIndex)
+        return
+      }
+      onSelect(press.noteId)
+    }
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', onUp)
+    return () => {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onUp)
+    }
+  }, [onReorder, onSelect])
+
   if (notes.length <= 1) {
     return null
   }
 
-  const { overflows, overflow } = resolveOverflow(notes, start, widths, rowWidth)
+  const previewIds = drag ? moveNoteId(notes.map((note) => note.id), drag.noteId, drag.insertIndex) : notes.map((note) => note.id)
+  const displayNotes = previewIds.flatMap((noteId) => {
+    const note = notes.find((item) => item.id === noteId)
+    return note ? [note] : []
+  })
+  const { overflows, overflow } = resolveOverflow(displayNotes, start, widths, rowWidth)
   const offset = trackOffsetPx(widths, overflow.start, TAB_GAP_PX)
 
   return (
@@ -119,21 +204,27 @@ export function TabBar({ locale, notes, activeNoteId, onSelect }: TabBarProps) {
             className="flex w-max gap-1 text-xs"
             style={{ transform: `translateX(-${offset}px)` }}
           >
-            {notes.map((note) => {
+            {displayNotes.map((note) => {
               const selected = note.id === activeNoteId
+              const dragging = drag?.noteId === note.id
               return (
                 <button
                   key={note.id}
                   type="button"
                   data-note-tab=""
+                  data-note-id={note.id}
                   role="tab"
                   aria-selected={selected}
-                  title={untitledLabel(locale, note.title)}
+                  aria-grabbed={dragging}
+                  title={`${untitledLabel(locale, note.title)} — ${t(locale, 'tabReorder')}`}
                   className={`min-w-[3em] max-w-[8rem] shrink-0 truncate rounded-t-md px-1.5 py-1 ${
                     selected ? 'bg-white/70 font-semibold' : 'bg-black/5 hover:bg-white/40'
-                  }`}
-                  onClick={() => {
-                    onSelect(note.id)
+                  } ${dragging ? 'cursor-grabbing opacity-70' : 'cursor-grab'}`}
+                  onPointerDown={(event) => {
+                    if (event.button !== 0) {
+                      return
+                    }
+                    pressRef.current = { noteId: note.id, x: event.clientX, y: event.clientY }
                   }}
                 >
                   {untitledLabel(locale, note.title)}

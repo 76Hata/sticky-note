@@ -9,6 +9,7 @@ import {
   hideWindow,
   reopenOrphanNote,
   revealWindows,
+  reorderWindowNotes,
   setActiveNote,
   setAlwaysOnTop,
   setWindowBounds,
@@ -322,6 +323,13 @@ function registerIpc(): void {
 
   ipcMain.handle('windows:set-active', (_event, windowId: string, noteId: string) => {
     return applyState(setActiveNote(state, windowId, noteId))
+  })
+
+  ipcMain.handle('windows:reorder-notes', (_event, windowId: string, noteId: string, insertIndex: number) => {
+    if (typeof windowId !== 'string' || typeof noteId !== 'string' || !Number.isInteger(insertIndex)) {
+      return state
+    }
+    return applyState(reorderWindowNotes(state, windowId, noteId, insertIndex))
   })
 
   ipcMain.handle('windows:set-always-on-top', (_event, windowId: string, value: boolean) => {

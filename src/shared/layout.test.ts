@@ -7,6 +7,7 @@ import {
   getOrphanNoteIds,
   listAttachTargets,
   overlayNotePatch,
+  reorderWindowNotes,
   revealWindows,
   updateNote
 } from './layout'
@@ -179,6 +180,24 @@ describe('listAttachTargets', () => {
     )
     const targets = listAttachTargets(twoWindows, 'note-1')
     expect(targets.map((window) => window.id)).toEqual(['win-2'])
+  })
+})
+
+describe('reorderWindowNotes', () => {
+  it('moves a tab between two others', () => {
+    const withTabs = createNote(
+      createNote(
+        seedState(),
+        { title: 'B', content: '', color: 'pink', placement: 'existing-tab', targetWindowId: 'win-1' },
+        { noteId: 'note-2', windowId: 'unused' },
+        2
+      ),
+      { title: 'C', content: '', color: 'blue', placement: 'existing-tab', targetWindowId: 'win-1' },
+      { noteId: 'note-3', windowId: 'unused' },
+      3
+    )
+    const reordered = reorderWindowNotes(withTabs, 'win-1', 'note-3', 1)
+    expect(reordered.windows[0]?.noteIds).toEqual(['note-1', 'note-3', 'note-2'])
   })
 })
 

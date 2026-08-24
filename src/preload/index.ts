@@ -22,6 +22,8 @@ const api: StickyApi = {
     ipcRenderer.invoke('notes:change-placement', input),
   setActiveNote: (windowId: string, noteId: string) =>
     ipcRenderer.invoke('windows:set-active', windowId, noteId),
+  reorderNotes: (windowId: string, noteId: string, insertIndex: number) =>
+    ipcRenderer.invoke('windows:reorder-notes', windowId, noteId, insertIndex),
   setAlwaysOnTop: (windowId: string, value: boolean) =>
     ipcRenderer.invoke('windows:set-always-on-top', windowId, value),
   hideWindow: (windowId: string) => ipcRenderer.invoke('windows:hide', windowId),

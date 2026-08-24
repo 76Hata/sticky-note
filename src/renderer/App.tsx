@@ -182,6 +182,10 @@ export function App() {
           setEditing(false)
           void window.sticky.setActiveNote(windowId, noteId)
         }}
+        onReorder={(noteId, insertIndex) => {
+          flushPending()
+          void window.sticky.reorderNotes(windowId, noteId, insertIndex)
+        }}
       />
       <NoteEditor
         locale={locale}

@@ -1,9 +1,9 @@
 import { t, type Locale } from '@shared/i18n'
+import { markdownRemarkPlugins } from '@shared/markdown'
 import type { Components } from 'react-markdown'
 import { lazy, Suspense } from 'react'
 import ReactMarkdown from 'react-markdown'
 import rehypeSanitize from 'rehype-sanitize'
-import remarkGfm from 'remark-gfm'
 
 const MermaidBlock = lazy(async () => {
   const module = await import('./MermaidBlock')
@@ -55,7 +55,7 @@ export function MarkdownPreview({ locale, content }: MarkdownPreviewProps) {
   return (
     <div className="markdown-body text-sm text-black/85">
       <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
+        remarkPlugins={[...markdownRemarkPlugins]}
         rehypePlugins={[rehypeSanitize]}
         components={markdownComponents(locale)}
       >
